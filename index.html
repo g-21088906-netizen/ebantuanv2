@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>eBorang Bantuan Suite — KWAMP / BAP / RMT / Biasiswa</title>
+<style>
+:root{
+--bg:#0f172a;--card:#0b1220;--ink:#e7efff;--muted:#9fb3cd;--line:#1f2b3d;--accent:#2ea8ff;
+--ok:#16a34a;--warn:#f59e0b;--bad:#ef4444
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,Segoe UI,Roboto,Arial}
+header{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font-size:18px;margin:0}
+.sub{color:var(--muted);font-size:12px}
+.container{max-width:1200px;margin:18px auto;padding:0 14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#0e1a2b;color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--accent);border-color:transparent;color:#001222}
+.btn.ghost{background:transparent}
+.chip{padding:8px 10px;border:1px solid var(--line);border-radius:999px;background:#0e1a2b}
+select,input,textarea{background:#0c1626;border:1px solid var(--line);color:var(--ink);padding:8px 10px;border-radius:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.grid{display:grid;gap:10px}
+@media(min-width:880px){ .grid.cols-3{grid-template-columns:repeat(3,1fr)} .grid.cols-4{grid-template-columns:repeat(4,1fr)} }
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:#0e1a2b;padding:8px 12px;border-radius:10px;cursor:pointer}
+.tab.active{background:var(--accent);color:#001222;border-color:transparent}
+.view{display:none}
+.view.active{display:block}
+.kpi{display:flex;justify-content:space-between;align-items:center}
+.kpi .v{font-weight:700;font-size:24px}
+.kpi .lbl{color:var(--muted);font-size:12px}
+
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;background:#0b1220}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;white-space:nowrap}
+th{color:var(--muted);font-size:12px;text-transform:uppercase}
+tr:hover td{background:#0f1a2e}
+
+.badge{font-size:11px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:#0e1a2b;color:var(--muted)}
+
+/* Cetak KWAMP */
+@media print{
+body{background:#fff;color:#000}
+header,.no-print{display:none!important}
+.print-page{display:block !important; page-break-after:always; border:none; box-shadow:none; background:#fff; color:#000}
+.print-wrap{max-width:800px;margin:0 auto}
+.p-head{display:flex;justify-content:space-between;align-items:flex-start}
+.p-head .r{text-align:right}
+.pbox{border:1px solid #000;border-radius:6px;padding:10px;margin:8px 0}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #000;padding:6px 8px;white-space:nowrap}
+.sigbox{height:70px;border:1px solid #000;border-radius:6px}
+.no-break{page-break-inside:avoid}
+}
+.print-page{display:none}
+.ce{border:1px dashed var(--line);border-radius:8px;padding:8px}
+.ce[contenteditable="true"]:focus{outline:2px solid var(--accent);background:#0a1a2d}
+.small{font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<div>
+<h1>eBorang Bantuan Suite</h1>
+<div class="sub">KWAMP • BAP • RMT • Biasiswa — Import CSV • Penapis • Status Bayaran • Cetakan Borang Akuan (KWAMP)</div>
+</div>
+<div class="row">
+<label class="chip">Import CSV <input id="csvFile" type="file" accept=".csv"></label>
+<button class="btn" id="btnClear">Buang Cache</button>
+</div>
+</header>
+
+<main class="container">
+<!-- Tabs -->
+<div class="tabs no-print" id="tabs">
+<button class="tab active" data-tab="kwamp">KWAMP</button>
+<button class="tab" data-tab="bap">BAP</button>
+<button class="tab" data-tab="rmt">RMT</button>
+<button class="tab" data-tab="biasiswa">Biasiswa</button>
+<button class="tab" data-tab="laporan">Laporan & Cetak</button>
+<button class="tab" data-tab="tetapan">Tetapan</button>
+</div>
+
+<!-- Toolbar penapis bersama -->
+<section class="card no-print">
+<div class="grid cols-4">
+<input id="q" placeholder="Cari nama / KP / kelas…">
+<select id="selKelas"><option value="">— Semua kelas —</option></select>
+<select id="selStatus"><option value="">— Semua status —</option><option>Dibayar</option><option>Belum</option></select>
+<select id="selBatch"><option value="">— Semua batch —</option></select>
+</div>
+<div class="row" style="margin-top:8px">
+<button class="btn" id="btnReset">Set Semula</button>
+<span class="badge">Penapis mempengaruhi jadual tab semasa & borang akuan.</span>
+</div>
+</section>
+
+<!-- KWAMP -->
+<section id="view-kwamp" class="view active">
+<div class="grid cols-4">
+<div class="card kpi"><div><div class="lbl">Jumlah rekod (tab semasa)</div><div class="v" id="kpiCountKw">0</div></div><span class="badge">KWAMP</span></div>
+<div class="card kpi"><div><div class="lbl">Layak</div><div class="v" id="kpiLayakKw">0</div></div><span class="badge ok">✓ layak</span></div>
+<div class="card kpi"><div><div class="lbl">Sudah dibayar</div><div class="v" id="kpiPaidKw">0</div></div><span class="badge">Dibayar</span></div>
+<div class="card kpi"><div><div class="lbl">Belum dibayar</div><div class="v" id="kpiUnpaidKw">0</div></div><span class="badge warn">Belum</span></div>
+</div>
+
+<div class="card">
+<div class="row" style="justify-content:space-between;align-items:center">
+<b>Senarai KWAMP</b>
+<div class="row">
+<button class="btn" id="btnExportKw">Eksport CSV</button>
+<button class="btn primary" id="btnPrintKw">Cetak Borang Akuan KWAMP</button>
+</div>
+</div>
+<div class="tablewrap">
+<table id="tblKw"><thead>
+<tr>
+<th>#</th><th>Nama</th><th>Kelas</th><th>No. KP/MyKid</th>
+<th>Nama Penjaga</th><th>Telefon</th>
+<th>Akaun (Bank / No.)</th>
+<th>Amaun (RM)</th><th>Status</th><th>Batch</th><th>Catatan</th>
+</tr></thead><tbody></tbody></table>
+</div>
+</div>
+</section>
+
+<!-- BAP -->
+<section id="view-bap" class="view">
+<div class="grid cols-4">
+<div class="card kpi"><div><div class="lbl">Jumlah rekod</div><div class="v" id="kpiCountBap">0</div></div><span class="badge">BAP</span></div>
+<div class="card kpi"><div><div class="lbl">Sudah dibayar</div><div class="v" id="kpiPaidBap">0</div></div><span class="badge">Dibayar</span></div>
+<div class="card kpi"><div><div class="lbl">Belum dibayar</div><div class="v" id="kpiUnpaidBap">0</div></div><span class="badge warn">Belum</span></div>
+</div>
+<div class="card">
+<b>Senarai BAP</b>
+<div class="tablewrap"><table id="tblBap"><thead>
+<tr><th>#</th><th>Nama</th><th>Kelas</th><th>No. KP</th><th>Amaun (RM)</th><th>Status</th><th>Batch</th><th>Catatan</th></tr>
+</thead><tbody></tbody></table></div>
+</div>
+</section>
+
+<!-- RMT -->
+<section id="view-rmt" class="view">
+<div class="card">
+<b>Senarai RMT</b>
+<div class="tablewrap"><table id="tblRmt"><thead>
+<tr><th>#</th><th>Nama</th><th>Kelas</th><th>Status</th><th>Batch</th><th>Catatan</th></tr>
+</thead><tbody></tbody></table></div>
+</div>
+</section>
+
+<!-- Biasiswa -->
+<section id="view-biasiswa" class="view">
+<div class="card">
+<b>Senarai Biasiswa</b>
+<div class="tablewrap"><table id="tblBia"><thead>
+<tr><th>#</th><th>Nama</th><th>Kelas</th><th>Skim</th><th>Amaun (RM)</th><th>Status</th><th>Batch</th><th>Catatan</th></tr>
+</thead><tbody></tbody></table></div>
+</div>
+</section>
+
+<!-- Laporan -->
+<section id="view-laporan" class="view">
+<div class="card">
+<div class="grid cols-3">
+<div class="kpi"><div><div class="lbl">Total KWAMP (tapisan)</div><div class="v" id="sumKw">0</div></div><span class="badge">rekod</span></div>
+<div class="kpi"><div><div class="lbl">Jumlah Amaun KWAMP</div><div class="v" id="sumKwAmt">RM 0</div></div><span class="badge">ringgit</span></div>
+<div class="kpi"><div><div class="lbl">Jumlah Dibayar</div><div class="v" id="sumKwPaid">RM 0</div></div><span class="badge">dibayar</span></div>
+</div>
+</div>
+
+<div class="card">
+<b>Perakuan Sekolah (boleh edit & akan muncul di muka surat terakhir cetakan)</b>
+<div class="grid cols-3">
+<div class="ce" contenteditable="true" id="p_ayat">Disahkan bahawa senarai penerima di atas adalah murid yang layak bagi program KWAMP. Pembayaran/pembenian dibuat secara teratur dan rekod disimpan di peringkat sekolah.</div>
+<div class="ce" contenteditable="true" id="p_pegawai">Nama Pegawai/Penyelaras</div>
+<div class="ce" contenteditable="true" id="p_gb">Guru Besar</div>
+<div class="ce" contenteditable="true" id="p_jawatan">Jawatan</div>
+<div class="ce" contenteditable="true" id="p_cop">Cop Rasmi</div>
+<input id="p_tarikh" type="date">
+</div>
+</div>
+
+<div class="card">
+<b>Maklumat Kepala Borang</b>
+<div class="grid cols-4">
+<div class="ce" contenteditable="true" id="sch_nama">SEKOLAH KEBANGSAAN …</div>
+<div class="ce" contenteditable="true" id="sch_kod">KOD: SKXXXX</div>
+<div class="ce" contenteditable="true" id="sch_ppd">PPD/Daerah: …</div>
+<div class="ce" contenteditable="true" id="sch_batch">Batch: Jan-2025 #1</div>
+<input id="sch_tarikh" type="date" value="">
+<div class="ce" contenteditable="true" id="sch_ruj">Halaman: {auto}</div>
+<div class="ce" contenteditable="true" id="sch_bank">Bank: …</div>
+<div class="ce" contenteditable="true" id="sch_akaun">No. Akaun: …</div>
+</div>
+<div class="row" style="margin-top:8px">
+<button class="btn primary" id="btnPrintKw2">Cetak Borang Akuan KWAMP</button>
+</div>
+</div>
+</section>
+
+<!-- Tetapan -->
+<section id="view-tetapan" class="view">
+<div class="card">
+<b>Opsyen Import</b>
+<p class="small">Templat CSV disediakan di bawah. Anda boleh gabungkan semua program dalam satu fail (rujuk lajur <code>PROGRAM</code>) atau asingkan mengikut program.</p>
+<pre class="small" id="tpl"></pre>
+</div>
+</section>
+
+<!-- ========== HALAMAN CETAK (dibina dinamik) ========== -->
+<section id="printRoot"></section>
+
+</main>
+
+<script>
+/* ===== helper ===== */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const STORE='ebrg_bantuan_suite_v1';
+let DB=[]; // semua rekod
+const todayStr=()=>new Date().toISOString().slice(0,10);
+
+/* tabs */
+$('#tabs').addEventListener('click',e=>{
+const b=e.target.closest('.tab'); if(!b) return;
+$$('.tab').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+const name=b.dataset.tab;
+$$('.view').forEach(v=>v.classList.remove('active'));
+$('#view-'+name).classList.add('active');
+renderAll();
+});
+
+/* cache */
+function save(){ localStorage.setItem(STORE, JSON.stringify(DB)); }
+function load(){ try{ DB=JSON.parse(localStorage.getItem(STORE)||'[]'); }catch(e){ DB=[] } }
+$('#btnClear').onclick=()=>{ localStorage.removeItem(STORE); DB=[]; renderAll(); alert('Cache dibersihkan.'); };
+
+/* csv parse */
+function parseCSV(txt){
+const rows=[]; let cur='',row=[],q=false;
+for(let i=0;i<txt.length;i++){ const c=txt[i],n=txt[i+1];
+if(q){ if(c=='"'&&n=='"'){cur+='"'; i++;} else if(c=='"'){q=false;} else cur+=c; }
+else { if(c=='"'){q=true;} else if(c==','){row.push(cur);cur='';} else if(c=='\n'){row.push(cur); rows.push(row); row=[]; cur='';}
+else if(c=='\r'){} else cur+=c; }
+}
+if(cur.length||row.length){row.push(cur);rows.push(row);}
+const header=rows.shift().map(h=>h.trim());
+return rows.filter(r=>r.some(x=>String(x).trim()!=='')).map(r=>{
+const o={}; header.forEach((h,i)=>o[h]=r[i]??''); return o;
+});
+}
+
+/* import */
+$('#csvFile').onchange=async e=>{
+const f=e.target.files?.[0]; if(!f) return;
+const txt=await f.text(); const recs=parseCSV(txt);
+// normalisasi minima
+recs.forEach(r=>{
+r.PROGRAM=(r.PROGRAM||'').toUpperCase();
+r.NAMA=r.NAMA||r.Nama||r.nama||'';
+r.KELAS=r.KELAS||r.Kelas||'';
+r.NO_KP=r.NO_KP||r.KP||r.MyKid||'';
+r.PENJAGA=r.PENJAGA||r.NAMA_PENJAGA||'';
+r.TELEFON=r.TELEFON||r.TEL||'';
+r.BANK=r.BANK||'';
+r.NO_AKAUN=r.NO_AKAUN||r.AKAUN||'';
+r.AMAUN=+((r.AMAUN||'').toString().replace(',','.'))||0;
+r.STATUS=(r.STATUS||'').trim()||'Belum';
+r.BATCH=r.BATCH||'';
+r.CATATAN=r.CATATAN||'';
+});
+DB = [...DB, ...recs];
+save(); hydrateFilters(); renderAll();
+e.target.value='';
+alert('Import berjaya: '+recs.length+' rekod.');
+};
+
+/* filters */
+const F={q:'',kelas:'',status:'',batch:''};
+function hydrateFilters(){
+const set=(id,vals)=> $(id).innerHTML = `<option value="">— Semua —</option>` + [...new Set(vals.filter(Boolean))].sort().map(v=>`<option>${v}</option>`).join('');
+set('#selKelas', DB.map(r=>r.KELAS));
+set('#selBatch', DB.map(r=>r.BATCH));
+}
+['#q','#selKelas','#selStatus','#selBatch'].forEach(id=>{
+$(id).addEventListener(id=='#q'?'input':'change',()=>{F.q=$('#q').value.toLowerCase();F.kelas=$('#selKelas').value;F.status=$('#selStatus').value;F.batch=$('#selBatch').value;renderAll();});
+});
+$('#btnReset').onclick=()=>{$('#q').value='';['#selKelas','#selStatus','#selBatch'].forEach(s=>$(s).value='');F.q=F.kelas=F.status=F.batch='';renderAll();};
+
+/* util */
+const fmtRM=n=>'RM '+(Number(n||0).toFixed(2));
+function applyFilter(list){
+return list.filter(r=>{
+const h=(r.NAMA+' '+r.NO_KP+' '+r.KELAS).toLowerCase();
+return (!F.q||h.includes(F.q)) && (!F.kelas||r.KELAS===F.kelas) && (!F.status||r.STATUS===F.status) && (!F.batch||r.BATCH===F.batch);
+});
+}
+
+/* renderers */
+function fillTbody(tbId,rows){ const tb=$(tbId).querySelector('tbody'); tb.innerHTML='';
+rows.forEach((r,i)=>{ const tr=document.createElement('tr');
+tr.innerHTML = `<td>${i+1}</td><td>${r.NAMA}</td><td>${r.KELAS}</td><td>${r.NO_KP}</td>
+<td>${r.PENJAGA||''}</td><td>${r.TELEFON||''}</td>
+<td>${(r.BANK||'-')+' / '+(r.NO_AKAUN||'-')}</td>
+<td>${r.AMAUN||0}</td><td>${r.STATUS}</td><td>${r.BATCH||''}</td><td>${r.CATATAN||''}</td>`;
+tb.appendChild(tr);
+});
+}
+
+function renderKWAMP(){
+const list=applyFilter(DB.filter(r=>r.PROGRAM==='KWAMP'));
+fillTbody('#tblKw', list);
+$('#kpiCountKw').textContent=list.length;
+$('#kpiLayakKw').textContent=list.filter(r=>String(r.STATUS).toLowerCase().includes('layak')||r.STATUS==='Belum'||r.STATUS==='Dibayar').length;
+$('#kpiPaidKw').textContent=list.filter(r=>r.STATUS==='Dibayar').length;
+$('#kpiUnpaidKw').textContent=list.filter(r=>r.STATUS!=='Dibayar').length;
+
+// laporan angka
+$('#sumKw').textContent=list.length;
+const tot=list.reduce((s,r)=>s+Number(r.AMAUN||0),0);
+$('#sumKwAmt').textContent=fmtRM(tot);
+const totPaid=list.filter(r=>r.STATUS==='Dibayar').reduce((s,r)=>s+Number(r.AMAUN||0),0);
+$('#sumKwPaid').textContent=fmtRM(totPaid);
+}
+
+function renderBAP(){ const list=applyFilter(DB.filter(r=>r.PROGRAM==='BAP'));
+const tb=$('#tblBap tbody'); tb.innerHTML='';
+list.forEach((r,i)=>{ const tr=document.createElement('tr');
+tr.innerHTML=`<td>${i+1}</td><td>${r.NAMA}</td><td>${r.KELAS}</td><td>${r.NO_KP}</td><td>${r.AMAUN||0}</td><td>${r.STATUS}</td><td>${r.BATCH||''}</td><td>${r.CATATAN||''}</td>`;
+tb.appendChild(tr);
+});
+$('#kpiCountBap').textContent=list.length;
+$('#kpiPaidBap').textContent=list.filter(r=>r.STATUS==='Dibayar').length;
+$('#kpiUnpaidBap').textContent=list.filter(r=>r.STATUS!=='Dibayar').length;
+}
+
+function renderRMT(){ const list=applyFilter(DB.filter(r=>r.PROGRAM==='RMT'));
+const tb=$('#tblRmt tbody'); tb.innerHTML='';
+list.forEach((r,i)=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${i+1}</td><td>${r.NAMA}</td><td>${r.KELAS}</td><td>${r.STATUS||''}</td><td>${r.BATCH||''}</td><td>${r.CATATAN||''}</td>`; tb.appendChild(tr);});
+}
+
+function renderBiasiswa(){ const list=applyFilter(DB.filter(r=>r.PROGRAM==='BIASISWA'));
+const tb=$('#tblBia tbody'); tb.innerHTML='';
+list.forEach((r,i)=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${i+1}</td><td>${r.NAMA}</td><td>${r.KELAS}</td><td>${r.SCHEME||r.Skim||'-'}</td><td>${r.AMAUN||0}</td><td>${r.STATUS}</td><td>${r.BATCH||''}</td><td>${r.CATATAN||''}</td>`; tb.appendChild(tr);});
+}
+
+function renderAll(){ renderKWAMP(); renderBAP(); renderRMT(); renderBiasiswa(); }
+load(); hydrateFilters(); renderAll();
+
+/* export KWAMP CSV (tapisan semasa) */
+$('#btnExportKw').onclick=()=>{
+const list=applyFilter(DB.filter(r=>r.PROGRAM==='KWAMP'));
+const head=['PROGRAM','NAMA','KELAS','NO_KP','PENJAGA','TELEFON','BANK','NO_AKAUN','AMAUN','STATUS','BATCH','CATATAN'];
+const rows=list.map(r=>head.map(k=>('"'+(r[k]??'').toString().replace(/"/g,'""')+'"')).join(','));
+const csv=[head.join(','),...rows].join('\n');
+const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='kwamp.csv'; a.click();
+};
+
+/* CETAK KWAMP */
+function buildPrintKWAMP(){
+const list=applyFilter(DB.filter(r=>r.PROGRAM==='KWAMP'));
+const root=$('#printRoot'); root.innerHTML='';
+const today = $('#sch_tarikh').value || todayStr();
+
+// kepala
+const headHTML = `
+<div class="p-head">
+<div>
+<div><b>BORANG AKUAN PENERIMAAN KWAMP</b></div>
+<div class="small">Saya/Ibu Bapa/Penjaga mengaku telah menerima bantuan KWAMP bagi nama anak seperti berikut:</div>
+</div>
+<div class="r small">
+<div><b>${$('#sch_nama').textContent||''}</b></div>
+<div>${$('#sch_kod').textContent||''} | ${$('#sch_ppd').textContent||''}</div>
+<div>${$('#sch_batch').textContent||''} | Tarikh: ${today}</div>
+</div>
+</div>
+<div class="small">Bank: ${$('#sch_bank').textContent||''} &nbsp; | &nbsp; No. Akaun: ${$('#sch_akaun').textContent||''}</div>
+`;
+
+// jadual (boleh berbilang halaman; perakuan diletak di halaman terakhir)
+const tableHTML = `
+<table>
+<thead><tr>
+<th>BIL.</th><th>NAMA MURID</th><th>KELAS</th><th>NO. KP/MYKID</th>
+<th>AKAUN (BANK / NO.)</th><th>AMAUN (RM)</th><th>STATUS</th><th>TANDATANGAN IBU BAPA/PENJAGA</th>
+</tr></thead>
+<tbody>
+${list.map((r,i)=>`
+<tr>
+<td>${i+1}</td><td>${r.NAMA||''}</td><td>${r.KELAS||''}</td><td>${r.NO_KP||''}</td>
+<td>${(r.BANK||'-')+' / '+(r.NO_AKAUN||'-')}</td><td>${Number(r.AMAUN||0)}</td><td>${r.STATUS||''}</td>
+<td style="height:28px"></td>
+</tr>`).join('')}
+</tbody>
+</table>
+`;
+
+// perakuan sekolah di helaian terakhir
+const perakuanHTML = `
+<div class="pbox no-break">
+<b>PERAKUAN SEKOLAH (boleh edit sebelum cetak di tab “Laporan & Cetak”)</b>
+<div class="small" style="margin:6px 0">${$('#p_ayat').textContent}</div>
+<div class="grid cols-3" style="gap:12px">
+<div>
+<div class="small">Nama Pegawai/Penyelaras</div>
+<div class="sigbox"></div>
+<div>${$('#p_pegawai').textContent}</div>
+</div>
+<div>
+<div class="small">Guru Besar</div>
+<div class="sigbox"></div>
+<div>${$('#p_gb').textContent}</div>
+</div>
+<div>
+<div class="small">Tarikh</div>
+<div>${$('#p_tarikh').value||today}</div>
+<div class="small" style="margin-top:10px">Cop Rasmi</div>
+<div class="sigbox"></div>
+<div>${$('#p_cop').textContent}</div>
+</div>
+<div style="grid-column:1/-1">
+<div class="small">Jawatan:</div>
+<div>${$('#p_jawatan').textContent}</div>
+</div>
+</div>
+<div class="small" style="margin-top:8px">Nota: Tandatangan ibu bapa/penjaga tidak diperlukan jika dikredit terus ke akaun murid.</div>
+</div>`;
+
+const page=document.createElement('section');
+page.className='print-page';
+page.innerHTML=`<div class="print-wrap">${headHTML}${tableHTML}${perakuanHTML}</div>`;
+root.appendChild(page);
+}
+
+['#btnPrintKw','#btnPrintKw2'].forEach(s=>{
+$(s).addEventListener('click',()=>{ buildPrintKWAMP(); window.print(); });
+});
+
+/* Templat CSV (dipapar di tab Tetapan) */
+const CSV_TPL = [
+'PROGRAM,NAMA,KELAS,NO_KP,PENJAGA,TELEFON,BANK,NO_AKAUN,AMAUN,STATUS,BATCH,CATATAN',
+'KWAMP,ADAM HAFREEZ BIN ALIF,4 MARWA,160101011234,AHMAD,0123456789,MAYBANK,1234567890,150,Belum,Jan-2025 #1,',
+'KWAMP,ADIB AMZAR BIN MOHD FAUZI,4 MARWA,160202085678,ABU,0198765432,BSN,9876543210,150,Dibayar,Jan-2025 #1,',
+'BAP,SITI AMIRA BINTI…,5 SAFA,160303019999,IBU,0130000000,,,-,Belum,Mei-2025 #1,Set buku',
+'RMT,ALI IMRAN BIN…,2 SAFA,,,,,,0,Aktif,2025-S1,',
+'BIASISWA,AMINAH…,6 MARWA,,,PENJAGA,019…,BANK RAKYAT,111222333,600,Belum,2025-S1,Skim Zakat'
+].join('\n');
+$('#tpl').textContent = CSV_TPL;
+
+/* init defaults */
+if(!$('#p_tarikh').value) $('#p_tarikh').value = todayStr();
+if(!$('#sch_tarikh').value) $('#sch_tarikh').value = todayStr();
+</script>
+</body>
+</html>
